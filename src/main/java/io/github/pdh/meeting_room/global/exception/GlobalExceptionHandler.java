@@ -1,8 +1,5 @@
 package io.github.pdh.meeting_room.global.exception;
 
-import io.github.pdh.meeting_room.global.exception.BusinessException;
-import io.github.pdh.meeting_room.global.exception.ErrorCode;
-import io.github.pdh.meeting_room.global.exception.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;

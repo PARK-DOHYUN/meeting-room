@@ -1,7 +1,5 @@
 package io.github.pdh.meeting_room.global.exception;
 
-import io.github.pdh.meeting_room.global.exception.ErrorCode;
-
 import java.util.List;
 
 /*
