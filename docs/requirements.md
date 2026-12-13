@@ -41,7 +41,7 @@
 
 | 구분 | 내용 |
 | --- | --- |
-| 프로젝트 이름(예) | meeting-room, 패키지 io.github.park_dohyun.meetingroom |
+| 프로젝트 이름(예) | meeting-room, 패키지 io.github.pdh.meeting_room |
 | 복습할 것 | CRUD, DTO(record), 전역 예외, 검증, 페이징, 메서드 이름 쿼리, @ManyToOne, enum, 엔티티 메서드로 상태 변경, @Query |
 | 새로 해 볼 것 | N:M을 중간 엔티티로 풀기, 시간 범위 겹침 검사, 상태 전환 규칙, 여러 필드를 함께 보는 검증, 선택 조건 4개 검색, LEFT JOIN 통계, Clock 주입, BaseTimeEntity, 테스트 코드 |
 | 하지 않는 것 | 로그인/권한(주최자 확인 없음), 반복 예약, 알림, 동시성 제어(선택 도전), 프론트 화면 |
