@@ -38,9 +38,8 @@ public class MemberService {
     }
 
     // M3 : 회원 목록 조회
-    public Page<MemberResponse> findByAll(Pageable pageable){
-        Page<Member> members = repository.findAll(pageable);
-        return members.map(MemberResponse::from);
+    public Page<MemberResponse> findAll(Pageable pageable){
+       return repository.findAll(pageable).map(MemberResponse::from);
     }
 
 

@@ -31,14 +31,14 @@ public class MemberController {
     // 회원 단건 조회
     @GetMapping("/{memberId}")
     public MemberResponse findById(
-            @PathVariable Long id){
-        return service.findById(id);
+            @PathVariable Long memberId){
+        return service.findById(memberId);
     }
 
     // 회원 목록 조회
-    @GetMapping("/{memberId}")
+    @GetMapping
     public PageResponse<MemberResponse> findAll(
             @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){
-        return PageResponse.from(service.findByAll(pageable));
+        return PageResponse.from(service.findAll(pageable));
     }
 }
