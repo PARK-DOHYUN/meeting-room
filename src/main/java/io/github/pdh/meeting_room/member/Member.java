@@ -2,7 +2,6 @@ package io.github.pdh.meeting_room.member;
 
 import io.github.pdh.meeting_room.global.common.BaseTimeEntity;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
