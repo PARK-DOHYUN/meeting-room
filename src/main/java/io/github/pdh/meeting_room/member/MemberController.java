@@ -5,6 +5,7 @@ import io.github.pdh.meeting_room.member.dto.MemberRequest;
 import io.github.pdh.meeting_room.member.dto.MemberResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -38,7 +39,7 @@ public class MemberController {
     // 회원 목록 조회
     @GetMapping
     public PageResponse<MemberResponse> findAll(
-            @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){
+            @ParameterObject @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){
         return PageResponse.from(service.findAll(pageable));
     }
 }

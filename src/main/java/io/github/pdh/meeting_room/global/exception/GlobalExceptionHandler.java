@@ -1,6 +1,7 @@
 package io.github.pdh.meeting_room.global.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler {
     // 타입 불일치 → 400 (예: /api/memos/abc, Long 자리에 글자)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.INVALID_PARAMETER));
+    }
+
+    // 없는 필드로 정렬 -> 400
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<ErrorResponse> handlePropertyReference(PropertyReferenceException e) {
         return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.INVALID_PARAMETER));
     }
 
