@@ -20,7 +20,6 @@ public class Member extends BaseTimeEntity {
     @Column(nullable = false,length = 20)
     private String name;
 
-    @Email
     @Column(nullable = false,length = 100,unique = true)
     private String email;
 

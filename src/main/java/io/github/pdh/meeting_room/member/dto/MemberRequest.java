@@ -11,7 +11,7 @@ public record MemberRequest(
         String name,
 
         @NotBlank(message = "이메일은 필수입니다.")
-        @Email(message = "이메일 형식이여야 합니다.")
+        @Email(message = "이메일 형식이어야 합니다.")
         @Size(max = 100,message = "이메일은 100자 이하여야 합니다.")
         String email
 ) {
