@@ -1,7 +1,6 @@
 package io.github.pdh.meeting_room.room.dto;
 
 import io.github.pdh.meeting_room.room.Room;
-import org.springframework.cglib.core.Local;
 
 import java.time.LocalDateTime;
 

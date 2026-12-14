@@ -52,10 +52,10 @@ public class RoomService {
     //  R4: 회의실 정보 부분 수정 (이름, 수용 인원)
     @Transactional
     public RoomResponse update(Long id,RoomUpdateRequest request){
-        // 이미 있는 회의실이면 예외
+        // 없는 회의실이면 예외
         Room room = getRoom(id);
 
-        if(request != null) {
+        if(request.name() != null) {
             // 회의실 이름이 중복이면 예외
             if (repository.existsByNameAndIdNot(request.name(),id)) {
                 throw new BusinessException(ErrorCode.DUPLICATE_ROOM_NAME);
@@ -63,7 +63,7 @@ public class RoomService {
         }
 
         room.update(request.name(),request.capacity());
-
+        repository.flush();
         return RoomResponse.from(room);
     }
     //  R5: 회의실 비활성화

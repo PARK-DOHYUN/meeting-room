@@ -38,7 +38,9 @@ public class Room extends BaseTimeEntity {
     }
 
     public void update(String name,Integer capacity){
-        this.name = name;
+        if (name != null) {
+            this.name = name;
+        }
         if(capacity != null){
             this.capacity = capacity;
         }
