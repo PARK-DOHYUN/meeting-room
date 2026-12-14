@@ -1,16 +1,14 @@
 package io.github.pdh.meeting_room.room.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 
 public record RoomUpdateRequest(
-        @NotBlank(message = "회의실 이름은 필수입니다.")
+        @Pattern(regexp = ".*\\S.*", message = "회의실 이름은 빈 값일 수 없습니다.")
         @Size(max = 30,message = "이름은 30자 이하여야 합니다.")
         String name,
-        @NotBlank(message = "수용 인원은 필수입니다..")
-        @Positive(message = "양수여야 합니다.")
-        @Size(min = 2,max = 30,message = "수용 인원은 2명 이상 30명 이하여야 합니다.")
-        int capacity
+
+        @Min(value = 2, message = "수용 인원은 2명 이상이어야 합니다.")
+        @Max( value = 30,message = "수용 인원은 30명 이하여야 합니다.")
+        Integer capacity
 ) {
 }

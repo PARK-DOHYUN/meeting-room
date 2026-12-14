@@ -2,13 +2,14 @@ package io.github.pdh.meeting_room.room;
 
 import io.github.pdh.meeting_room.global.common.BaseTimeEntity;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Room extends BaseTimeEntity {
 
     @Id
@@ -36,9 +37,11 @@ public class Room extends BaseTimeEntity {
         this.active = true;
     }
 
-    public void update(String name,int capacity){
+    public void update(String name,Integer capacity){
         this.name = name;
-        this.capacity = capacity;
+        if(capacity != null){
+            this.capacity = capacity;
+        }
     }
 
     public void toggleActive() {
