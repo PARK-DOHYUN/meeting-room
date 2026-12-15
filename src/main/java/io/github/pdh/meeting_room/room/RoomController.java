@@ -5,6 +5,9 @@ import io.github.pdh.meeting_room.room.dto.RoomRequest;
 import io.github.pdh.meeting_room.room.dto.RoomResponse;
 import io.github.pdh.meeting_room.room.dto.RoomUpdateRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +39,7 @@ public class RoomController {
 
     @GetMapping
     public PageResponse<RoomResponse> findAll(
+            @Positive @Min(value = 2) @Max(value = 30)
             @RequestParam(defaultValue = "2") int   minCapacity,
             @RequestParam(required = false) Boolean active,
             @ParameterObject @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){

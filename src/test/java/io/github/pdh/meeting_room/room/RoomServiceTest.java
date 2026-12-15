@@ -2,8 +2,6 @@ package io.github.pdh.meeting_room.room;
 
 import io.github.pdh.meeting_room.global.exception.BusinessException;
 import io.github.pdh.meeting_room.global.exception.ErrorCode;
-import io.github.pdh.meeting_room.member.dto.MemberRequest;
-import io.github.pdh.meeting_room.member.dto.MemberResponse;
 import io.github.pdh.meeting_room.room.dto.RoomRequest;
 import io.github.pdh.meeting_room.room.dto.RoomResponse;
 import org.junit.jupiter.api.DisplayName;
