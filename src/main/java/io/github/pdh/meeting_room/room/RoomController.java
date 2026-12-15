@@ -39,7 +39,7 @@ public class RoomController {
 
     @GetMapping
     public PageResponse<RoomResponse> findAll(
-            @Positive @Min(value = 2) @Max(value = 30)
+            @Min(value = 1) @Max(value = 30)
             @RequestParam(defaultValue = "2") int   minCapacity,
             @RequestParam(required = false) Boolean active,
             @ParameterObject @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){
