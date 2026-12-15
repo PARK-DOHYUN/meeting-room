@@ -70,9 +70,12 @@ public class RoomService {
     @Transactional
     public RoomResponse deactivate(Long id){
         Room room  = getRoom(id);
+
         if(room.isActive()){
             room.toggleActive();
         }
+
+        repository.flush();
 
         return RoomResponse.from(room);
     }
@@ -81,12 +84,19 @@ public class RoomService {
     @Transactional
     public RoomResponse activate(Long id){
         Room room  = getRoom(id);
+
         if(!room.isActive()){
             room.toggleActive();
         }
 
+        repository.flush();
+
         return RoomResponse.from(room);
     }
+
+    // TODO RM3:
+
+
     // 회의실 찾기
     private Room getRoom(Long id){
         // 회의실을 찾을 수 없으면 예외

@@ -1,13 +1,12 @@
 package io.github.pdh.meeting_room.room;
 
+import io.github.pdh.meeting_room.global.dto.PageResponse;
 import io.github.pdh.meeting_room.room.dto.RoomRequest;
 import io.github.pdh.meeting_room.room.dto.RoomResponse;
 import io.github.pdh.meeting_room.room.dto.RoomUpdateRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.boot.context.properties.bind.DefaultValue;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -36,11 +35,11 @@ public class RoomController {
     }
 
     @GetMapping
-    public Page<RoomResponse> findAll(
-            @RequestParam(defaultValue = "2") int capacity,
+    public PageResponse<RoomResponse> findAll(
+            @RequestParam(defaultValue = "2") int   minCapacity,
             @RequestParam(required = false) Boolean active,
             @ParameterObject @PageableDefault(size = 10,sort = "id",direction = Sort.Direction.DESC) Pageable pageable){
-        return service.findAll(capacity,active,pageable);
+        return PageResponse.from(service.findAll(minCapacity,active,pageable));
 
     }
 
