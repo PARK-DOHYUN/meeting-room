@@ -6,7 +6,6 @@ import io.github.pdh.meeting_room.member.Member;
 import io.github.pdh.meeting_room.member.MemberRepository;
 import io.github.pdh.meeting_room.reservation.dto.ReservationDetailResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationRequest;
-import io.github.pdh.meeting_room.reservation.dto.ReservationResponse;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipant;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipantRepository;
 import io.github.pdh.meeting_room.reservationParticipant.dto.ParticipantResponse;
@@ -16,8 +15,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.*;
-import java.util.*;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -58,10 +62,10 @@ public class ReservationService {
         if (1 + participantIds.size() > room.getCapacity()) {                     // P4 (1 = 주최자)
             throw new BusinessException(ErrorCode.CAPACITY_EXCEEDED);
         }
-        // TODO 4-3: 겹침 검사 — 레포지토리 existsBy... 메서드로
-        // if (repository.existsBy...(room.getId(), CANCELLED, request.endAt(), request.startAt())) {
-        //     throw new BusinessException(ErrorCode.TIME_CONFLICT);
-        // }
+        // 4-3: 겹침 검사
+         if (repository.existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(room.getId(),ReservationStatus.CANCELLED, request.endAt(), request.startAt())) {
+             throw new BusinessException(ErrorCode.TIME_CONFLICT);
+         }
 
         // ===== 4. 저장 (모든 검사를 통과한 뒤에만) =====
         Reservation reservation = repository.save(request.toEntity(room, organizer));
