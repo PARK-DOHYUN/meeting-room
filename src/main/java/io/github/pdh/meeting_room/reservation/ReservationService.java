@@ -6,19 +6,19 @@ import io.github.pdh.meeting_room.member.Member;
 import io.github.pdh.meeting_room.member.MemberRepository;
 import io.github.pdh.meeting_room.reservation.dto.ReservationDetailResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationRequest;
+import io.github.pdh.meeting_room.reservation.dto.ReservationResponse;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipant;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipantRepository;
 import io.github.pdh.meeting_room.reservationParticipant.dto.ParticipantResponse;
 import io.github.pdh.meeting_room.room.Room;
 import io.github.pdh.meeting_room.room.RoomRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.time.*;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -63,9 +63,9 @@ public class ReservationService {
             throw new BusinessException(ErrorCode.CAPACITY_EXCEEDED);
         }
         // 4-3: 겹침 검사
-         if (repository.existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(room.getId(),ReservationStatus.CANCELLED, request.startAt(), request.endAt())) {
-             throw new BusinessException(ErrorCode.TIME_CONFLICT);
-         }
+        if (repository.existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(room.getId(), ReservationStatus.CANCELLED, request.startAt(), request.endAt())) {
+            throw new BusinessException(ErrorCode.TIME_CONFLICT);
+        }
 
         // ===== 4. 저장 (모든 검사를 통과한 뒤에만) =====
         Reservation reservation = repository.save(request.toEntity(room, organizer));
@@ -156,8 +156,34 @@ public class ReservationService {
         }
     }
 
+    private Reservation getReservation(Long id) {
+        Reservation reservation = repository.findById(id).orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        return reservation;
+    }
+
     // V2: 예약 상세 조회
+    public ReservationDetailResponse findById(Long id) {
+        Reservation reservation = getReservation(id);
+        List<ParticipantResponse> participants = participantRepository.findAllByReservationId(id)
+                .stream()
+                .map(ParticipantResponse::from)
+                .toList();
+        return ReservationDetailResponse.from(reservation, reservation.isNoShow(LocalDateTime.now(clock)), participants);
+    }
+
     // V3: 예약 목록 + 회의실, 주최자, 상태, 날짜 검색 + 페이징
+    public Page<ReservationResponse> findAll(Long roomId, Long organizerId, ReservationStatus status,
+                                             LocalDate date, Pageable pageable) {
+        Page<Reservation> reservations;
+
+        LocalDateTime from = (date == null) ? null : date.atStartOfDay();
+        LocalDateTime to   = (date == null) ? null : date.plusDays(1).atStartOfDay();
+
+        reservations = repository.search(roomId, organizerId, status, from, to, pageable);
+
+        return reservations.map(r -> ReservationResponse.from(r, r.isNoShow(LocalDateTime.now(clock))));
+    }
+
     // V4: 예약 시간 변경
     // V5: 체크인
     // V6: 예약 취소

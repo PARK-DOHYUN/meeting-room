@@ -1,15 +1,21 @@
 package io.github.pdh.meeting_room.reservation;
 
+import io.github.pdh.meeting_room.global.dto.PageResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationDetailResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationRequest;
+import io.github.pdh.meeting_room.reservation.dto.ReservationResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/reservations")
@@ -23,5 +29,19 @@ public class ReservationController {
             @RequestBody @Valid ReservationRequest request) {
         ReservationDetailResponse response = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    // V3: 예약 목록 + 검색
+    @GetMapping
+    public PageResponse<ReservationResponse> findAll(
+            // 4개 모두 선택 → required = false (안 보내면 null)
+            @RequestParam(required = false) Long roomId,
+            @RequestParam(required = false) Long organizerId,
+            @RequestParam(required = false) ReservationStatus status,
+            // "2026-12-21" 형식의 문자열을 LocalDate로 바꿔 줌
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            // 기본: 10개씩, 시작 시각 빠른 순 (요구사항 5장)
+            @ParameterObject @PageableDefault(size = 10, sort = "startAt", direction = Sort.Direction.ASC) Pageable pageable) {
+        return PageResponse.from(service.findAll(roomId, organizerId, status, date, pageable));
     }
 }
