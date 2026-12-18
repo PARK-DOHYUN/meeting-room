@@ -100,7 +100,7 @@ public class RoomService {
         return RoomResponse.from(room);
     }
 
-    // TODO RM3:
+
     private void validateNoUpcomingReservations(Long id){
         LocalDateTime now = LocalDateTime.now(clock);
 
