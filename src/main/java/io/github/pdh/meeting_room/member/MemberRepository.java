@@ -1,11 +1,12 @@
 package io.github.pdh.meeting_room.member;
 
-import io.github.pdh.meeting_room.state.dto.RoomStateResponse;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import io.github.pdh.meeting_room.reservation.ReservationStatus;
+import io.github.pdh.meeting_room.stats.dto.RoomStatResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
@@ -13,9 +14,18 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     boolean existsByEmail(String email);
 
     @Query("""
-            SELECT r, count(*)
-                        FROM Room r LEFT JOIN ReservationParticipant p ON r.id = p.room_id
-                        WHERE 
-            """)
-    List<RoomStateResponse> state();
+        SELECT new io.github.pdh.meeting_room.stats.dto.RoomStatResponse(r.id, r.name, COUNT(res))
+        FROM Room r
+        LEFT JOIN Reservation res
+               ON res.room = r
+              AND res.status <> :cancelled
+              AND res.startAt >= :from
+              AND res.startAt < :to
+        GROUP BY r.id, r.name
+        ORDER BY COUNT(res) DESC, r.id ASC
+        """)
+    List<RoomStatResponse> findRoomStats(
+            @Param("cancelled") ReservationStatus cancelled,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }

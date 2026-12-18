@@ -1,6 +1,6 @@
-package io.github.pdh.meeting_room.state.dto;
+package io.github.pdh.meeting_room.stats.dto;
 
-public record RoomStateResponse(
+public record RoomStatResponse(
         Long roomId,
         String roomName,
         int reservationCount
