@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>회의실 예약 시스템</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: #f5f6f8; color: #222; }
+        header { background: #2d3a4b; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+        header h1 { font-size: 18px; margin: 0; }
+        header a { color: #cfd8e3; font-size: 13px; }
+        nav { display: flex; gap: 4px; padding: 0 24px; background: #fff; border-bottom: 1px solid #ddd; }
+        nav button { border: 0; background: none; padding: 12px 16px; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+        nav button.active { border-bottom-color: #2d6cdf; color: #2d6cdf; font-weight: 600; }
+        main { max-width: 1100px; margin: 20px auto; padding: 0 24px; }
+        section { display: none; }
+        section.active { display: block; }
+        .card { background: #fff; border: 1px solid #e1e4e8; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .card h2 { font-size: 15px; margin: 0 0 12px; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+        label { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 4px; }
+        input, select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
+        button.btn { padding: 7px 14px; border: 0; border-radius: 4px; background: #2d6cdf; color: #fff; cursor: pointer; font-size: 13px; }
+        button.btn.gray { background: #6b7280; }
+        button.btn.red { background: #d9534f; }
+        button.btn.small { padding: 4px 8px; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eee; }
+        th { background: #fafbfc; color: #555; font-weight: 600; }
+        .badge { padding: 2px 6px; border-radius: 10px; font-size: 11px; }
+        .RESERVED { background: #e3edff; color: #2d6cdf; }
+        .CHECKED_IN { background: #e2f6e9; color: #1e7b3a; }
+        .CANCELLED { background: #eee; color: #777; }
+        .noshow { background: #fde2e1; color: #b42318; }
+        #toast { position: fixed; right: 20px; bottom: 20px; max-width: 420px; padding: 12px 16px; border-radius: 6px;
+            color: #fff; font-size: 13px; display: none; white-space: pre-wrap; }
+        #toast.ok { background: #1e7b3a; }
+        #toast.err { background: #b42318; }
+        pre { background: #f6f8fa; padding: 10px; border-radius: 4px; font-size: 12px; overflow: auto; max-height: 300px; }
+        .muted { color: #888; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>회의실 예약 시스템</h1>
+    <a href="/swagger-ui/index.html" target="_blank">Swagger</a>
+    <a href="/h2-console" target="_blank">H2 콘솔</a>
+</header>
+
+<nav>
+    <button data-tab="members" class="active">회원</button>
+    <button data-tab="rooms">회의실</button>
+    <button data-tab="reservations">예약</button>
+    <button data-tab="stats">통계</button>
+</nav>
+
+<main>
+    <!-- ===== 회원 ===== -->
+    <section id="members" class="active">
+        <div class="card">
+            <h2>회원 등록 (M1)</h2>
+            <div class="row">
+                <label>이름 <input id="m-name" placeholder="홍길동"></label>
+                <label>이메일 <input id="m-email" placeholder="hong@example.com"></label>
+                <button class="btn" onclick="createMember()">등록</button>
+            </div>
+        </div>
+        <div class="card">
+            <h2>회원 목록 (M3)</h2>
+            <table><thead><tr><th>ID</th><th>이름</th><th>이메일</th><th>가입</th></tr></thead>
+                <tbody id="m-list"></tbody></table>
+        </div>
+    </section>
+
+    <!-- ===== 회의실 ===== -->
+    <section id="rooms">
+        <div class="card">
+            <h2>회의실 등록 (R1)</h2>
+            <div class="row">
+                <label>이름 <input id="r-name" placeholder="본관 3층 A"></label>
+                <label>수용 인원 <input id="r-capacity" type="number" min="2" max="30" value="4"></label>
+                <label>층 <input id="r-floor" type="number" min="1" max="20" value="3"></label>
+                <button class="btn" onclick="createRoom()">등록</button>
+            </div>
+        </div>
+        <div class="card">
+            <h2>회의실 목록 (R3)</h2>
+            <div class="row" style="margin-bottom:10px">
+                <label>최소 인원 <input id="r-min" type="number" min="1" max="30" value="1"></label>
+                <label>활성 여부
+                    <select id="r-active"><option value="">전체</option><option value="true">활성</option><option value="false">비활성</option></select>
+                </label>
+                <button class="btn gray" onclick="loadRooms()">검색</button>
+            </div>
+            <table><thead><tr><th>ID</th><th>이름</th><th>인원</th><th>층</th><th>상태</th><th></th></tr></thead>
+                <tbody id="r-list"></tbody></table>
+        </div>
+    </section>
+
+    <!-- ===== 예약 ===== -->
+    <section id="reservations">
+        <div class="card">
+            <h2>예약 만들기 (V1)</h2>
+            <div class="row">
+                <label>회의실 ID <input id="v-room" type="number" style="width:90px"></label>
+                <label>주최자 ID <input id="v-org" type="number" style="width:90px"></label>
+                <label>제목 <input id="v-title" placeholder="주간 회의"></label>
+                <label>시작 <input id="v-start" type="datetime-local" step="1800"></label>
+                <label>끝 <input id="v-end" type="datetime-local" step="1800"></label>
+                <label>참석자 ID (쉼표) <input id="v-parts" placeholder="2,3" style="width:110px"></label>
+                <button class="btn" onclick="createReservation()">예약</button>
+            </div>
+            <p class="muted">30분 단위, 09:00~21:00, 오늘 이후 14일 이내만 가능해요.</p>
+        </div>
+
+        <div class="card">
+            <h2>예약 목록 (V3)</h2>
+            <div class="row" style="margin-bottom:10px">
+                <label>회의실 ID <input id="s-room" type="number" style="width:90px"></label>
+                <label>주최자 ID <input id="s-org" type="number" style="width:90px"></label>
+                <label>상태
+                    <select id="s-status"><option value="">전체</option><option>RESERVED</option><option>CHECKED_IN</option><option>CANCELLED</option></select>
+                </label>
+                <label>날짜 <input id="s-date" type="date"></label>
+                <button class="btn gray" onclick="loadReservations()">검색</button>
+            </div>
+            <table><thead><tr><th>ID</th><th>회의실</th><th>주최자</th><th>제목</th><th>시간</th><th>상태</th><th></th></tr></thead>
+                <tbody id="v-list"></tbody></table>
+        </div>
+
+        <div class="card">
+            <h2>예약 상세 (V2) · 시간 변경 (V4) · 참석자 (V7, V8)</h2>
+            <div class="row" style="margin-bottom:10px">
+                <label>예약 ID <input id="d-id" type="number" style="width:90px"></label>
+                <button class="btn gray" onclick="loadDetail()">조회</button>
+            </div>
+            <div class="row" style="margin-bottom:10px">
+                <label>새 시작 <input id="d-start" type="datetime-local" step="1800"></label>
+                <label>새 끝 <input id="d-end" type="datetime-local" step="1800"></label>
+                <button class="btn" onclick="changeTime()">시간 변경</button>
+            </div>
+            <div class="row" style="margin-bottom:10px">
+                <label>회원 ID <input id="d-member" type="number" style="width:90px"></label>
+                <button class="btn" onclick="addParticipant()">참석자 추가</button>
+                <button class="btn red" onclick="removeParticipant()">참석자 제외</button>
+            </div>
+            <pre id="d-view">예약 ID를 넣고 조회하세요.</pre>
+        </div>
+    </section>
+
+    <!-- ===== 통계 ===== -->
+    <section id="stats">
+        <div class="card">
+            <h2>회의실별 예약 수 (S1)</h2>
+            <div class="row" style="margin-bottom:10px">
+                <label>from <input id="st-from" type="date"></label>
+                <label>to <input id="st-to" type="date"></label>
+                <button class="btn gray" onclick="loadStats()">조회</button>
+            </div>
+            <p class="muted">취소된 예약은 세지 않고, 예약이 0건인 회의실도 나와요.</p>
+            <table><thead><tr><th>회의실 ID</th><th>이름</th><th>예약 수</th></tr></thead>
+                <tbody id="st-list"></tbody></table>
+        </div>
+    </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+    // ===== 공통 =====
+
+    // API 호출: 성공이면 JSON(또는 null), 실패면 서버의 ErrorResponse를 담아 throw
+    async function api(method, url, body) {
+        const options = { method, headers: {} };
+        if (body !== undefined) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(body);
+        }
+        const res = await fetch(url, options);
+        const text = await res.text();                 // 204는 본문이 비어 있음
+        const data = text ? JSON.parse(text) : null;
+        if (!res.ok) throw { status: res.status, ...(data || {}) };
+        return data;
+    }
+
+    // 오른쪽 아래 알림
+    function toast(message, ok = true) {
+        const t = document.getElementById('toast');
+        t.textContent = message;
+        t.className = ok ? 'ok' : 'err';
+        t.style.display = 'block';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.style.display = 'none', 3500);
+    }
+
+    // 에러 응답 {code, message, errors}를 사람이 읽기 좋게
+    function showError(e) {
+        if (!e || !e.code) { toast('요청 실패: ' + (e?.message || e), false); return; }
+        let msg = `[${e.status} ${e.code}] ${e.message}`;
+        if (e.errors && e.errors.length) msg += '\n' + e.errors.map(f => `- ${f.field}: ${f.message}`).join('\n');
+        toast(msg, false);
+    }
+
+    // 표의 한 줄 만들기. 값은 textContent로 넣어서 HTML로 해석되지 않게(XSS 방지)
+    function row(cells) {
+        const tr = document.createElement('tr');
+        for (const c of cells) {
+            const td = document.createElement('td');
+            if (c instanceof Node) td.appendChild(c); else td.textContent = c ?? '';
+            tr.appendChild(td);
+        }
+        return tr;
+    }
+
+    function button(label, cls, onClick) {
+        const b = document.createElement('button');
+        b.className = 'btn small ' + cls;
+        b.textContent = label;
+        b.onclick = onClick;
+        return b;
+    }
+
+    function badge(text, cls) {
+        const s = document.createElement('span');
+        s.className = 'badge ' + cls;
+        s.textContent = text;
+        return s;
+    }
+
+    function group(...nodes) {
+        const span = document.createElement('span');
+        span.style.display = 'inline-flex'; span.style.gap = '4px';
+        nodes.forEach(n => span.appendChild(n));
+        return span;
+    }
+
+    // datetime-local 값(2026-12-21T10:00)을 서버 형식(2026-12-21T10:00:00)으로
+    function toServerTime(v) { return v ? (v.length === 16 ? v + ':00' : v) : null; }
+    const val = id => document.getElementById(id).value.trim();
+    const num = id => val(id) === '' ? null : Number(val(id));
+
+    // 탭 전환
+    document.querySelectorAll('nav button').forEach(btn => {
+        btn.onclick = () => {
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.tab).classList.add('active');
+            ({ members: loadMembers, rooms: loadRooms, reservations: loadReservations, stats: loadStats })[btn.dataset.tab]();
+        };
+    });
+
+    // ===== 회원 =====
+    async function createMember() {
+        try {
+            const m = await api('POST', '/api/members', { name: val('m-name'), email: val('m-email') });
+            toast(`회원 등록 완료 (id ${m.id})`);
+            loadMembers();
+        } catch (e) { showError(e); }
+    }
+
+    async function loadMembers() {
+        try {
+            const page = await api('GET', '/api/members?size=50');
+            const tbody = document.getElementById('m-list');
+            tbody.replaceChildren(...page.content.map(m => row([m.id, m.name, m.email, m.createdAt?.replace('T', ' ').slice(0, 16)])));
+        } catch (e) { showError(e); }
+    }
+
+    // ===== 회의실 =====
+    async function createRoom() {
+        try {
+            const r = await api('POST', '/api/rooms', { name: val('r-name'), capacity: num('r-capacity'), floor: num('r-floor') });
+            toast(`회의실 등록 완료 (id ${r.id})`);
+            loadRooms();
+        } catch (e) { showError(e); }
+    }
+
+    async function loadRooms() {
+        try {
+            const q = new URLSearchParams({ size: 50 });
+            if (val('r-min')) q.set('minCapacity', val('r-min'));
+            if (val('r-active')) q.set('active', val('r-active'));
+            const page = await api('GET', '/api/rooms?' + q);
+            const tbody = document.getElementById('r-list');
+            tbody.replaceChildren(...page.content.map(r => row([
+                r.id, r.name, r.capacity, r.floor,
+                r.active ? badge('활성', 'CHECKED_IN') : badge('비활성', 'CANCELLED'),
+                r.active ? button('비활성화', 'red', () => toggleRoom(r.id, 'deactivate'))
+                    : button('활성화', 'gray', () => toggleRoom(r.id, 'activate'))
+            ])));
+        } catch (e) { showError(e); }
+    }
+
+    async function toggleRoom(id, action) {
+        try {
+            await api('PATCH', `/api/rooms/${id}/${action}`);
+            toast(action === 'deactivate' ? '비활성화 완료' : '활성화 완료');
+            loadRooms();
+        } catch (e) { showError(e); }
+    }
+
+    // ===== 예약 =====
+    async function createReservation() {
+        try {
+            const parts = val('v-parts') ? val('v-parts').split(',').map(s => Number(s.trim())) : [];
+            const r = await api('POST', '/api/reservations', {
+                roomId: num('v-room'), organizerId: num('v-org'), title: val('v-title'),
+                startAt: toServerTime(val('v-start')), endAt: toServerTime(val('v-end')),
+                participantIds: parts
+            });
+            toast(`예약 완료 (id ${r.id}, 참석자 ${r.participants.length}명)`);
+            loadReservations();
+        } catch (e) { showError(e); }
+    }
+
+    async function loadReservations() {
+        try {
+            const q = new URLSearchParams({ size: 50 });
+            if (val('s-room')) q.set('roomId', val('s-room'));
+            if (val('s-org')) q.set('organizerId', val('s-org'));
+            if (val('s-status')) q.set('status', val('s-status'));
+            if (val('s-date')) q.set('date', val('s-date'));
+            const page = await api('GET', '/api/reservations?' + q);
+            const tbody = document.getElementById('v-list');
+            tbody.replaceChildren(...page.content.map(r => {
+                const status = group(badge(r.status, r.status));
+                if (r.noShow) status.appendChild(badge('노쇼', 'noshow'));
+                return row([
+                    r.id, r.roomName, r.organizerName, r.title,
+                    r.startAt.replace('T', ' ').slice(0, 16) + ' ~ ' + r.endAt.slice(11, 16),
+                    status,
+                    group(
+                        button('상세', 'gray', () => { document.getElementById('d-id').value = r.id; loadDetail(); }),
+                        button('체크인', '', () => stateChange(r.id, 'check-in')),
+                        button('취소', 'red', () => stateChange(r.id, 'cancel'))
+                    )
+                ]);
+            }));
+        } catch (e) { showError(e); }
+    }
+
+    async function stateChange(id, action) {
+        try {
+            await api('PATCH', `/api/reservations/${id}/${action}`);
+            toast(action === 'cancel' ? '취소 완료' : '체크인 완료');
+            loadReservations();
+        } catch (e) { showError(e); }
+    }
+
+    async function loadDetail() {
+        const id = num('d-id');
+        if (!id) return;
+        try {
+            const d = await api('GET', `/api/reservations/${id}`);
+            document.getElementById('d-view').textContent = JSON.stringify(d, null, 2);
+        } catch (e) {
+            document.getElementById('d-view').textContent = '';
+            showError(e);
+        }
+    }
+
+    async function changeTime() {
+        try {
+            await api('PATCH', `/api/reservations/${num('d-id')}/time`,
+                { startAt: toServerTime(val('d-start')), endAt: toServerTime(val('d-end')) });
+            toast('시간 변경 완료');
+            loadDetail(); loadReservations();
+        } catch (e) { showError(e); }
+    }
+
+    async function addParticipant() {
+        try {
+            await api('POST', `/api/reservations/${num('d-id')}/participants`, { memberId: num('d-member') });
+            toast('참석자 추가 완료');
+            loadDetail();
+        } catch (e) { showError(e); }
+    }
+
+    async function removeParticipant() {
+        try {
+            await api('DELETE', `/api/reservations/${num('d-id')}/participants/${num('d-member')}`);
+            toast('참석자 제외 완료');
+            loadDetail();
+        } catch (e) { showError(e); }
+    }
+
+    // ===== 통계 =====
+    async function loadStats() {
+        try {
+            const q = new URLSearchParams();
+            if (val('st-from')) q.set('from', val('st-from'));
+            if (val('st-to')) q.set('to', val('st-to'));
+            const list = await api('GET', '/api/stats/rooms?' + q);
+            document.getElementById('st-list').replaceChildren(...list.map(s => row([s.roomId, s.roomName, s.reservationCount])));
+        } catch (e) { showError(e); }
+    }
+
+    // ===== 처음 열었을 때 =====
+    (function init() {
+        const today = new Date();
+        const ymd = d => d.toISOString().slice(0, 10);
+        const first = new Date(today.getFullYear(), today.getMonth(), 1, 12);
+        const last = new Date(today.getFullYear(), today.getMonth() + 1, 0, 12);
+        document.getElementById('st-from').value = ymd(first);
+        document.getElementById('st-to').value = ymd(last);
+        loadMembers();
+    })();
+</script>
+</body>
+</html>
