@@ -63,7 +63,7 @@ public class ReservationService {
             throw new BusinessException(ErrorCode.CAPACITY_EXCEEDED);
         }
         // 4-3: 겹침 검사
-         if (repository.existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(room.getId(),ReservationStatus.CANCELLED, request.endAt(), request.startAt())) {
+         if (repository.existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(room.getId(),ReservationStatus.CANCELLED, request.startAt(), request.endAt())) {
              throw new BusinessException(ErrorCode.TIME_CONFLICT);
          }
 
