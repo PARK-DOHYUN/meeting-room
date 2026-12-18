@@ -31,6 +31,13 @@ public class ReservationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping("/{reservationId}")
+    public ReservationDetailResponse findById(
+            @PathVariable Long reservationId){
+        return service.findById(reservationId);
+    }
+
+
     // V3: 예약 목록 + 검색
     @GetMapping
     public PageResponse<ReservationResponse> findAll(
