@@ -4,6 +4,8 @@ import io.github.pdh.meeting_room.global.dto.PageResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationDetailResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationRequest;
 import io.github.pdh.meeting_room.reservation.dto.ReservationResponse;
+import io.github.pdh.meeting_room.reservation.dto.ReservationTimeRequest;
+import io.github.pdh.meeting_room.reservationParticipant.dto.ParticipantRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -50,5 +52,42 @@ public class ReservationController {
             // 기본: 10개씩, 시작 시각 빠른 순 (요구사항 5장)
             @ParameterObject @PageableDefault(size = 10, sort = "startAt", direction = Sort.Direction.ASC) Pageable pageable) {
         return PageResponse.from(service.findAll(roomId, organizerId, status, date, pageable));
+    }
+    // V4: 예약 시간 변경
+    @PatchMapping("/{reservationId}/time")
+    public ReservationDetailResponse changeTime(
+            @PathVariable Long reservationId,
+            @RequestBody @Valid ReservationTimeRequest request) {
+        return service.changeTime(reservationId, request);
+    }
+
+    // V5: 체크인
+    @PatchMapping("/{reservationId}/check-in")
+    public ReservationDetailResponse checkIn(@PathVariable Long reservationId) {
+        return service.checkIn(reservationId);
+    }
+
+    // V6: 예약 취소
+    @PatchMapping("/{reservationId}/cancel")
+    public ReservationDetailResponse cancel(@PathVariable Long reservationId) {
+        return service.cancel(reservationId);
+    }
+
+    // V7: 참석자 추가 → 201
+    @PostMapping("/{reservationId}/participants")
+    public ResponseEntity<ReservationDetailResponse> addParticipant(
+            @PathVariable Long reservationId,
+            @RequestBody @Valid ParticipantRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.addParticipant(reservationId, request));
+    }
+
+    // V8: 참석자 제외 → 204
+    @DeleteMapping("/{reservationId}/participants/{memberId}")
+    public ResponseEntity<Void> removeParticipant(
+            @PathVariable Long reservationId,
+            @PathVariable Long memberId) {
+        service.removeParticipant(reservationId, memberId);
+        return ResponseEntity.noContent().build();
     }
 }

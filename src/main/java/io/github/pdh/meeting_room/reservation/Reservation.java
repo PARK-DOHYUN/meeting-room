@@ -93,7 +93,7 @@ public class Reservation extends BaseTimeEntity {
     }
 
     // 시간 변경
-    public void transTime(LocalDateTime now, LocalDateTime startAt, LocalDateTime endAt) {
+    public void changeTime(LocalDateTime now, LocalDateTime startAt, LocalDateTime endAt) {
         // 겹침 시간 검사는 서비스에서
         // 예약된 상태에서만 시간 변경이 가능
         if (this.status == ReservationStatus.RESERVED) {

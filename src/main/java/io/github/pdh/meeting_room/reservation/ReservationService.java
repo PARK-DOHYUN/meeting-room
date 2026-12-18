@@ -7,8 +7,10 @@ import io.github.pdh.meeting_room.member.MemberRepository;
 import io.github.pdh.meeting_room.reservation.dto.ReservationDetailResponse;
 import io.github.pdh.meeting_room.reservation.dto.ReservationRequest;
 import io.github.pdh.meeting_room.reservation.dto.ReservationResponse;
+import io.github.pdh.meeting_room.reservation.dto.ReservationTimeRequest;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipant;
 import io.github.pdh.meeting_room.reservationParticipant.ReservationParticipantRepository;
+import io.github.pdh.meeting_room.reservationParticipant.dto.ParticipantRequest;
 import io.github.pdh.meeting_room.reservationParticipant.dto.ParticipantResponse;
 import io.github.pdh.meeting_room.room.Room;
 import io.github.pdh.meeting_room.room.RoomRepository;
@@ -78,12 +80,7 @@ public class ReservationService {
         }
         participantRepository.saveAll(participants);
 
-        // ===== 5. 응답 =====
-        List<ParticipantResponse> participantResponses = participants.stream()
-                .map(ParticipantResponse::from)
-                .toList();
-
-        return ReservationDetailResponse.from(reservation, reservation.isNoShow(now), participantResponses);
+        return toDetailResponse(reservation, now);
     }
 
     // P2: 참석자 회원이 하나라도 없으면 404
@@ -164,11 +161,8 @@ public class ReservationService {
     // V2: 예약 상세 조회
     public ReservationDetailResponse findById(Long id) {
         Reservation reservation = getReservation(id);
-        List<ParticipantResponse> participants = participantRepository.findAllByReservationId(id)
-                .stream()
-                .map(ParticipantResponse::from)
-                .toList();
-        return ReservationDetailResponse.from(reservation, reservation.isNoShow(LocalDateTime.now(clock)), participants);
+        LocalDateTime now = LocalDateTime.now(clock);
+        return toDetailResponse(reservation, now);
     }
 
     // V3: 예약 목록 + 회의실, 주최자, 상태, 날짜 검색 + 페이징
@@ -176,18 +170,126 @@ public class ReservationService {
                                              LocalDate date, Pageable pageable) {
         Page<Reservation> reservations;
 
+        LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime from = (date == null) ? null : date.atStartOfDay();
-        LocalDateTime to   = (date == null) ? null : date.plusDays(1).atStartOfDay();
+        LocalDateTime to = (date == null) ? null : date.plusDays(1).atStartOfDay();
 
         reservations = repository.search(roomId, organizerId, status, from, to, pageable);
 
-        return reservations.map(r -> ReservationResponse.from(r, r.isNoShow(LocalDateTime.now(clock))));
+        return reservations.map(r -> ReservationResponse.from(r, r.isNoShow(now)));
     }
 
     // V4: 예약 시간 변경
+    @Transactional
+    public ReservationDetailResponse changeTime(Long id, ReservationTimeRequest request) {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        Reservation reservation = getReservation(id);
+
+        validateTime(request.startAt(),request.endAt(),now);
+
+        if(!reservation.getRoom().isActive()){
+            throw new BusinessException(ErrorCode.ROOM_INACTIVE);
+        }
+
+        reservation.changeTime(now,request.startAt(),request.endAt());
+
+        if(repository.existsByRoomIdAndIdNotAndStatusNotAndEndAtAfterAndStartAtBefore(reservation.getRoom().getId(),
+                reservation.getId() , ReservationStatus.CANCELLED,reservation.getStartAt(),reservation.getEndAt())){
+            throw new BusinessException(ErrorCode.TIME_CONFLICT);
+        }
+
+        return toDetailResponse(reservation, now);
+    }
+
     // V5: 체크인
+    @Transactional
+    public ReservationDetailResponse checkIn(Long id) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Reservation reservation = getReservation(id);   // 404 먼저
+        reservation.checked_in(now);                    // 상태(409 V007) → 시간(409 V008) 검사는 엔티티가
+        return toDetailResponse(reservation, now);
+    }
+
     // V6: 예약 취소
+    @Transactional
+    public ReservationDetailResponse cancel(Long id) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Reservation reservation = getReservation(id);
+        reservation.cencelled(now);                     // 상태(409 V007) → 시작 전인지(409 V009)
+        return toDetailResponse(reservation, now);
+    }
+
+
     // V7: 참석자 추가
-    // V8: 참석자 제외
+    @Transactional
+    public ReservationDetailResponse addParticipant(Long id, ParticipantRequest request) {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // ===== 404 =====
+        Reservation reservation = getReservation(id);
+        Member member = memberRepository.findById(request.memberId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+
+        // ===== 409: 상태 → 시작 전인지 → P3 중복 → P4 인원 =====
+        if (reservation.getStatus() != ReservationStatus.RESERVED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);     // V007
+        }
+        if (!now.isBefore(reservation.getStartAt())) {                            // now < 시작이 아니면
+            throw new BusinessException(ErrorCode.RESERVATION_ALREADY_STARTED);   // V009
+        }
+        if (participantRepository.existsByReservationIdAndMemberId(id, member.getId())) {
+            throw new BusinessException(ErrorCode.DUPLICATE_PARTICIPANT);         // V011
+        }
+        // 참석자 행 수 = 지금 인원 (주최자 포함). 한 명 더 들어갈 자리가 있는지
+        long count = participantRepository.countByReservationId(id);
+        if (count + 1 > reservation.getRoom().getCapacity()) {
+            throw new BusinessException(ErrorCode.CAPACITY_EXCEEDED);             // V010
+        }
+
+        // ===== 저장 =====
+        participantRepository.save(new ReservationParticipant(reservation, member));
+
+        return toDetailResponse(reservation, now);
+    }
+
+    // V8: 참석자 제외 (응답 204 → 돌려줄 값 없음)
+    @Transactional
+    public void removeParticipant(Long id, Long memberId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        // ===== 404: 예약 → 회원 → 참석자인지(P5) =====
+        Reservation reservation = getReservation(id);
+        memberRepository.findById(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        // DB에 있는 "그 행"을 찾아 둠 → 없으면 P5, 있으면 아래에서 이 행을 지움
+        ReservationParticipant participant = participantRepository.findByReservationIdAndMemberId(id, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PARTICIPANT_NOT_FOUND));
+
+        // ===== 409: 상태 → 시작 전인지 → 주최자 아닌지(P6) =====
+        if (reservation.getStatus() != ReservationStatus.RESERVED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);     // V007
+        }
+        if (!now.isBefore(reservation.getStartAt())) {
+            throw new BusinessException(ErrorCode.RESERVATION_ALREADY_STARTED);   // V009
+        }
+        // Long은 객체 → == 말고 equals (128 이상에서 == 는 틀림)
+        if (reservation.getOrganizer().getId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.CANNOT_REMOVE_ORGANIZER);       // V013
+        }
+
+        // ===== 삭제: 찾아 둔 행을 지움 (new로 만든 객체를 넘기면 아무것도 안 지워짐) =====
+        participantRepository.delete(participant);
+    }
+
+    // 상세 응답 만들기 (V1, V2, V4~V7에서 같이 씀)
+    // 왜: "참석자 조회 → 응답 변환 → 상세 DTO"가 매번 똑같아서 한 곳에 모음
+    private ReservationDetailResponse toDetailResponse(Reservation reservation, LocalDateTime now) {
+        List<ParticipantResponse> participants = participantRepository.findAllByReservationId(reservation.getId())
+                .stream()
+                .map(ParticipantResponse::from)
+                .toList();
+        return ReservationDetailResponse.from(reservation, reservation.isNoShow(now), participants);
+    }
 
 }
