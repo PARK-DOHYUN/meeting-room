@@ -2,6 +2,8 @@ package io.github.pdh.meeting_room.room;
 
 import io.github.pdh.meeting_room.global.exception.BusinessException;
 import io.github.pdh.meeting_room.global.exception.ErrorCode;
+import io.github.pdh.meeting_room.reservation.ReservationRepository;
+import io.github.pdh.meeting_room.reservation.ReservationStatus;
 import io.github.pdh.meeting_room.room.dto.RoomRequest;
 import io.github.pdh.meeting_room.room.dto.RoomResponse;
 import io.github.pdh.meeting_room.room.dto.RoomUpdateRequest;
@@ -11,13 +13,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.*;
+
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class RoomService {
 
     private final RoomRepository repository;
-
+    private final ReservationRepository reservationRepository;
+    private final Clock clock;
     //  R1: 회의실 등록
     @Transactional
     public RoomResponse create(RoomRequest request){
@@ -72,6 +77,7 @@ public class RoomService {
         Room room  = getRoom(id);
 
         if(room.isActive()){
+            validateNoUpcomingReservations(id);
             room.toggleActive();
         }
 
@@ -95,6 +101,13 @@ public class RoomService {
     }
 
     // TODO RM3:
+    private void validateNoUpcomingReservations(Long id){
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if(reservationRepository.existsByRoomIdAndStatusAndStartAtAfter(id, ReservationStatus.RESERVED,now)){
+            throw new BusinessException(ErrorCode.ROOM_HAS_UPCOMING_RESERVATIONS);
+        }
+    }
 
 
     // 회의실 찾기

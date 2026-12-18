@@ -1,11 +1,14 @@
 package io.github.pdh.meeting_room.reservationParticipant;
 
+import io.github.pdh.meeting_room.reservation.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 public interface ReservationParticipantRepository extends JpaRepository<ReservationParticipant, Long> {
+
     // P3, V7: 이미 참석자인지
     boolean existsByReservationIdAndMemberId(Long reservationId, Long memberId);
 

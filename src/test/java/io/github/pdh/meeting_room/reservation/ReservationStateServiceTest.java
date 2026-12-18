@@ -272,7 +272,12 @@ class ReservationStateServiceTest {
     @Test
     @DisplayName("시간 변경: 비활성 회의실은 409 (RM2)")
     void changeTime_inactiveRoom() {
+        // RM3 때문에 "앞으로의 예약"이 있는 회의실은 비활성화가 안 됨
+        // → 예약을 먼저 취소해서 앞으로의 예약을 없앤 뒤 비활성화
+        service.cancel(reservationId);
         roomService.deactivate(roomId);
+
+        // 6-7 순서: RM2(회의실)가 상태 검사(V007)보다 먼저라 R003이 나와야 함
         assertError(() -> service.changeTime(reservationId, time("13:00", "14:00")), ErrorCode.ROOM_INACTIVE);
     }
 
@@ -368,5 +373,45 @@ class ReservationStateServiceTest {
     void remove_started() {
         clock.setNow(START);
         assertError(() -> service.removeParticipant(reservationId, member2Id), ErrorCode.RESERVATION_ALREADY_STARTED);
+    }
+
+    // =========================================================
+    // RM3: 앞으로의 예약(RESERVED이고 시작이 now 이후)이 있으면 비활성화 불가
+    // =========================================================
+
+    @Test
+    @DisplayName("RM3: 앞으로의 예약이 있으면 비활성화 409")
+    void deactivate_upcoming() {
+        assertError(() -> roomService.deactivate(roomId), ErrorCode.ROOM_HAS_UPCOMING_RESERVATIONS);
+    }
+
+    @Test
+    @DisplayName("RM3: 예약을 취소하면 비활성화 가능")
+    void deactivate_afterCancel() {
+        service.cancel(reservationId);
+        assertThat(roomService.deactivate(roomId).active()).isFalse();
+    }
+
+    @Test
+    @DisplayName("RM3: 이미 시작한 예약만 있으면 비활성화 가능 (앞으로의 예약이 아님)")
+    void deactivate_afterStart() {
+        clock.setNow(START);   // 시작 정각 → "시작이 now 이후"가 아님
+        assertThat(roomService.deactivate(roomId).active()).isFalse();
+    }
+
+    @Test
+    @DisplayName("RM3: 시작 1분 전이면 아직 앞으로의 예약 → 409")
+    void deactivate_1minBeforeStart() {
+        clock.setNow(START.minusMinutes(1));
+        assertError(() -> roomService.deactivate(roomId), ErrorCode.ROOM_HAS_UPCOMING_RESERVATIONS);
+    }
+
+    @Test
+    @DisplayName("RM3 + RM4: 이미 비활성인 회의실은 다시 비활성화해도 200 (예약 검사 안 함)")
+    void deactivate_twice() {
+        service.cancel(reservationId);
+        roomService.deactivate(roomId);
+
+        assertThat(roomService.deactivate(roomId).active()).isFalse();
     }
 }

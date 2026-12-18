@@ -9,6 +9,10 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+
+    boolean existsByRoomIdAndStatusAndStartAtAfter(Long id, ReservationStatus status, LocalDateTime startAtAfter);
+
+
     boolean existsByRoomIdAndStatusNotAndEndAtAfterAndStartAtBefore(
             Long roomId, ReservationStatus status, LocalDateTime newStartAt, LocalDateTime newEndAt);
 
