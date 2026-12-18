@@ -16,8 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
+import java.time.*;
 import java.util.*;
 
 @Service
@@ -108,8 +107,49 @@ public class ReservationService {
     }
 
     // T1~T4 (4-2) — 만들기(V1)와 시간 변경(V4)에서 같이 씀
-    private void validateTime(LocalDateTime startAt, LocalDateTime endAt, LocalDateTime now) {
-        // TODO 4-2: T1 → T2 → T3 → T4 순서로 검사, 각각 V002~V005
+    private void validateTime(
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            LocalDateTime now) {
+
+        // 길이는 분 단위로 한 번만 계산
+        // 왜 분인가: toHours()는 버림이라 4시간 30분도 4가 돼서 통과해 버림
+        long minutes = Duration.between(startAt, endAt).toMinutes();
+
+        // T1 (V002): 같은 날, 30분 이상 4시간(240분) 이하
+        // 시작 >= 끝인 경우는 길이가 0이나 음수라서 "< 30"에 함께 걸림
+        if (!startAt.toLocalDate().equals(endAt.toLocalDate())
+                || minutes < 30
+                || minutes > 240) {
+            throw new BusinessException(ErrorCode.INVALID_TIME_RANGE);
+        }
+
+        // T2 (V003): 30분 단위 (분은 00 또는 30, 초와 나노초는 0)
+        if (startAt.getMinute() % 30 != 0
+                || endAt.getMinute() % 30 != 0
+                || startAt.getSecond() != 0
+                || endAt.getSecond() != 0
+                || startAt.getNano() != 0
+                || endAt.getNano() != 0) {
+            throw new BusinessException(ErrorCode.INVALID_TIME_UNIT);
+        }
+
+        // T3 (V004): 업무 시간 09:00 ~ 21:00 (경계 포함)
+        LocalTime openingTime = LocalTime.of(9, 0);
+        LocalTime closingTime = LocalTime.of(21, 0);
+
+        if (startAt.toLocalTime().isBefore(openingTime)
+                || endAt.toLocalTime().isAfter(closingTime)) {
+            throw new BusinessException(ErrorCode.OUT_OF_BUSINESS_HOURS);
+        }
+
+        // T4 (V005): 시작은 현재보다 "미래", 그리고 오늘부터 14일 뒤 "날짜"까지
+        // !isAfter: 시작 == 지금(정각)도 막음 (미래가 아니니까)
+        // toLocalDate: 14일은 시각이 아니라 날짜 기준 → 14일 뒤 날짜면 몇 시든 가능
+        if (!startAt.isAfter(now)
+                || startAt.toLocalDate().isAfter(now.toLocalDate().plusDays(14))) {
+            throw new BusinessException(ErrorCode.INVALID_RESERVATION_DATE);
+        }
     }
 
     // V2: 예약 상세 조회
@@ -120,8 +160,4 @@ public class ReservationService {
     // V7: 참석자 추가
     // V8: 참석자 제외
 
-    // TODO: 시간 겹침
-    public boolean isOverlapping(){
-        return true;
-    }
 }

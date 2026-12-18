@@ -109,7 +109,7 @@ public class Reservation extends BaseTimeEntity {
     }
 
     public boolean isNoShow(LocalDateTime now){
-        if(now.isAfter(startAt.plusMinutes(10))){
+        if(!now.isAfter(startAt.plusMinutes(10)) || status != ReservationStatus.RESERVED){
             return false;
         }
             return true;
